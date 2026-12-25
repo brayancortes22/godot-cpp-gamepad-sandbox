@@ -35,18 +35,17 @@ void CharacterLocomotion::reset_to_spawn() noexcept {
     state_ = CharacterState{};
 }
 
+void CharacterLocomotion::recenter_camera() noexcept {
+    state_.camera_yaw_rad = wrap_angle(state_.facing_yaw_rad + kPi);
+    state_.camera_pitch_rad = 0.34f;
+}
+
 StepOutput CharacterLocomotion::step(
     const GamepadProcessedState& input,
     const GamepadTuningConfig& tuning,
     float dt_sec) noexcept {
     StepOutput out{};
     const float dt = std::clamp(dt_sec, 0.0f, 0.05f);
-
-    if (input.just_pressed(GamepadButton::Start)) {
-        reset_to_spawn();
-        out.requested_rumble = RumblePreset::LightTap;
-        return out;
-    }
 
     // 1. Right-stick third-person camera orbit (Yaw & Pitch clamped)
     state_.camera_yaw_rad = wrap_angle(
@@ -85,10 +84,11 @@ StepOutput CharacterLocomotion::step(
     if (state_.dash_timer > 0.0f) {
         state_.dash_timer = std::max(0.0f, state_.dash_timer - dt);
     } else {
-        const bool sprinting = input.is_held(GamepadButton::LeftShoulder) ||
-                               input.is_held(GamepadButton::LeftThumb) ||
-                               input.right_trigger > 0.50f;
-        const float max_speed = sprinting ? config_.sprint_speed : config_.walk_speed;
+        const bool shielding = input.is_held(GamepadButton::LeftShoulder);
+        const bool sprinting = !shielding &&
+                               (input.is_held(GamepadButton::LeftThumb) || input.right_trigger > 0.45f);
+        const float max_speed = shielding ? (config_.walk_speed * 0.55f)
+                                          : (sprinting ? config_.sprint_speed : config_.walk_speed);
         const float target_vx = wish.x * max_speed;
         const float target_vz = wish.y * max_speed;
         const float rate = (wish_mag > 0.05f) ? config_.acceleration : config_.deceleration;
@@ -118,6 +118,11 @@ StepOutput CharacterLocomotion::step(
         if (out.requested_rumble == RumblePreset::None) {
             out.requested_rumble = RumblePreset::LightTap;
         }
+    } else if (input.just_pressed(GamepadButton::SouthA) && !state_.grounded && state_.air_jumps_remaining > 0) {
+        state_.velocity.y = config_.jump_velocity * 0.92f;
+        state_.air_jumps_remaining -= 1;
+        out.jumped_this_frame = true;
+        out.requested_rumble = RumblePreset::LightTap;
     }
 
     // 6. Integrate motion + arena collisions
@@ -137,6 +142,7 @@ StepOutput CharacterLocomotion::step(
         state_.position.y = support_y;
         state_.velocity.y = 0.0f;
         state_.grounded = true;
+        state_.air_jumps_remaining = 1;
         if (!was_grounded && prev_vy < -6.0f) {
             out.landed_this_frame = true;
             out.requested_rumble = RumblePreset::HeavyLanding;
@@ -145,16 +151,12 @@ StepOutput CharacterLocomotion::step(
         state_.grounded = false;
     }
 
-    // 7. Rumble zone pad + manual rumble test (Y button)
+    // 7. Rumble zone pad (Y button is now handled by GameplayActions Tactical Scan)
     const bool now_on_pad = ArenaLayout::is_inside_rumble_pad(state_.position);
     if (now_on_pad && !state_.on_rumble_pad && out.requested_rumble == RumblePreset::None) {
         out.requested_rumble = RumblePreset::PadZonePulse;
     }
     state_.on_rumble_pad = now_on_pad;
-
-    if (input.just_pressed(GamepadButton::NorthY)) {
-        out.requested_rumble = RumblePreset::HeavyLanding;
-    }
 
     // 8. Animation state selection
     const float horiz_speed = std::hypot(state_.velocity.x, state_.velocity.z);

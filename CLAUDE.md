@@ -48,12 +48,17 @@ Never poll raw Win32 `XInputGetState` inside **Godot** or **Unreal** gameplay lo
 | Logical Action | `core::GamepadButton` | Windows XInput (`xinput.h`) | Godot 4 C++ (`godot::Input`) | Unreal 5 Enhanced Input (`EKeys`) |
 |---|---|---|---|---|
 | Move (2D) | `move_axis` | `sThumbLX`, `sThumbLY` (`+Y` up) | `JOY_AXIS_LEFT_X`, **`-JOY_AXIS_LEFT_Y`** | `Gamepad_Left2D` (`+Y` up) |
-| Camera Look (2D) | `look_axis` | `sThumbRX`, `sThumbRY` (`+Y` up) | `JOY_AXIS_RIGHT_X`, **`-JOY_AXIS_RIGHT_Y`** | `Gamepad_Right2D` (`+Y` up) |
-| Jump | `SouthA` | `XINPUT_GAMEPAD_A` (`0x1000`) | `JOY_BUTTON_A` | `Gamepad_FaceButton_Bottom` |
+| Camera Look / Recenter | `look_axis` / `RightThumb` | `sThumbRX/Y`, `RIGHT_THUMB` | `JOY_AXIS_RIGHT_X`, **`-JOY_AXIS_RIGHT_Y`**, `JOY_BUTTON_RIGHT_STICK` | `Gamepad_Right2D`, `Gamepad_RightThumbstick` |
+| Jump / Double Jump | `SouthA` | `XINPUT_GAMEPAD_A` (`0x1000`) | `JOY_BUTTON_A` | `Gamepad_FaceButton_Bottom` |
 | Dash / Dodge | `EastB` | `XINPUT_GAMEPAD_B` (`0x2000`) | `JOY_BUTTON_B` | `Gamepad_FaceButton_Right` |
-| Sprint | `LeftShoulder` / `LeftThumb` / `RT` | `LEFT_SHOULDER` / `LEFT_THUMB` / `bRightTrigger` | `JOY_BUTTON_LEFT_SHOULDER` / `JOY_AXIS_TRIGGER_RIGHT` | `Gamepad_LeftShoulder` / `Gamepad_RightTriggerAxis` |
-| Rumble Test | `NorthY` | `XINPUT_GAMEPAD_Y` (`0x8000`) | `JOY_BUTTON_Y` | `Gamepad_FaceButton_Top` |
-| Reset / Pause | `Start` | `XINPUT_GAMEPAD_START` (`0x0010`) | `JOY_BUTTON_START` | `Gamepad_Special_Right` |
+| Melee Shockwave | `WestX` | `XINPUT_GAMEPAD_X` (`0x4000`) | `JOY_BUTTON_X` | `Gamepad_FaceButton_Left` |
+| Tactical Scan Pulse | `NorthY` | `XINPUT_GAMEPAD_Y` (`0x8000`) | `JOY_BUTTON_Y` | `Gamepad_FaceButton_Top` |
+| Energy Shield (Hold) | `LeftShoulder` | `XINPUT_GAMEPAD_LEFT_SHOULDER` | `JOY_BUTTON_LEFT_SHOULDER` | `Gamepad_LeftShoulder` |
+| Fire Projectile | `RightShoulder` | `XINPUT_GAMEPAD_RIGHT_SHOULDER` | `JOY_BUTTON_RIGHT_SHOULDER` | `Gamepad_RightShoulder` |
+| ADS Aim / Sprint | `left_trigger` / `right_trigger` / `LeftThumb` | `bLeftTrigger`, `bRightTrigger`, `LEFT_THUMB` | `JOY_AXIS_TRIGGER_LEFT/RIGHT`, `JOY_BUTTON_LEFT_STICK` | `Gamepad_LeftTriggerAxis` / `RightTriggerAxis` |
+| Tactical Map Toggle | `Back` | `XINPUT_GAMEPAD_BACK` (`0x0020`) | `JOY_BUTTON_BACK` | `Gamepad_Special_Left` |
+| Pause (Hold: Reset) | `Start` | `XINPUT_GAMEPAD_START` (`0x0010`) | `JOY_BUTTON_START` | `Gamepad_Special_Right` |
+| D-Pad (Cam/Elem/Emote) | `DpadUp/Down/Left/Right` | `XINPUT_GAMEPAD_DPAD_*` | `JOY_BUTTON_DPAD_*` | `Gamepad_DPad_*` |
 
 ### Critical Pitfalls to Avoid
 1. **Godot Y-Axis Inversion:** Godot `JOY_AXIS_LEFT_Y` / `JOY_AXIS_RIGHT_Y` is **negative-up** (`-1.0` = stick pushed forward). Always negate when feeding `core::GamepadNormalizer`.

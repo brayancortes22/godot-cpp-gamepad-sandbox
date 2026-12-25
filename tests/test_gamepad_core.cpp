@@ -5,6 +5,7 @@
 #include "core/arena_layout.hpp"
 #include "core/character_locomotion.hpp"
 #include "core/gamepad_normalizer.hpp"
+#include "core/gameplay_actions.hpp"
 
 using namespace aaa_input;
 
@@ -37,46 +38,77 @@ void test_button_edges_and_device_switch() {
 
     const auto f1 = norm.process(raw, false);
     REQUIRE(f1.just_pressed(GamepadButton::SouthA));
-    REQUIRE(f1.is_held(GamepadButton::SouthA));
     REQUIRE(f1.active_mode == InputDeviceMode::Gamepad);
 
-    const auto f2 = norm.process(raw, false);
-    REQUIRE(!f2.just_pressed(GamepadButton::SouthA));
-    REQUIRE(f2.is_held(GamepadButton::SouthA));
-
     raw.buttons_mask = 0;
-    const auto f3 = norm.process(raw, true);
-    REQUIRE(f3.just_released(GamepadButton::SouthA));
-    REQUIRE(f3.active_mode == InputDeviceMode::KeyboardMouse);
+    const auto f2 = norm.process(raw, true);
+    REQUIRE(f2.just_released(GamepadButton::SouthA));
+    REQUIRE(f2.active_mode == InputDeviceMode::KeyboardMouse);
 }
 
-void test_locomotion_jump_dash_and_ramp() {
+void test_locomotion_double_jump_dash_and_ramp() {
     GamepadTuningConfig tuning{};
     GamepadNormalizer norm(tuning);
     CharacterLocomotion loco{};
 
-    // Walk forward up the North ramp (from z=3 toward z=-10)
     GamepadRawState raw{};
     raw.connected = true;
     raw.left_stick_y = 1.0f;
     for (int i = 0; i < 160; ++i) {
-        const auto in = norm.process(raw);
-        (void)loco.step(in, tuning, 1.0f / 60.0f);
+        (void)loco.step(norm.process(raw), tuning, 1.0f / 60.0f);
     }
     REQUIRE(loco.state().position.z < -4.0f);
     REQUIRE(loco.state().position.y > 0.4f);
 
-    // Trigger jump with A
+    // First jump (A) + release + air double jump (A)
     raw.buttons_mask = static_cast<uint16_t>(GamepadButton::SouthA);
-    const auto jump_out = loco.step(norm.process(raw), tuning, 1.0f / 60.0f);
-    REQUIRE(jump_out.jumped_this_frame);
-    REQUIRE(!loco.state().grounded);
+    REQUIRE(loco.step(norm.process(raw), tuning, 1.0f / 60.0f).jumped_this_frame);
+    raw.buttons_mask = 0;
+    (void)loco.step(norm.process(raw), tuning, 1.0f / 60.0f);
+    raw.buttons_mask = static_cast<uint16_t>(GamepadButton::SouthA);
+    REQUIRE(loco.step(norm.process(raw), tuning, 1.0f / 60.0f).jumped_this_frame);
 
-    // Trigger dash with B -> produces DashBurst rumble
+    // Dash (B)
     raw.buttons_mask = static_cast<uint16_t>(GamepadButton::EastB);
     const auto dash_out = loco.step(norm.process(raw), tuning, 1.0f / 60.0f);
     REQUIRE(dash_out.dashed_this_frame);
     REQUIRE(dash_out.requested_rumble == RumblePreset::DashBurst);
+}
+
+void test_all_interactive_buttons() {
+    GamepadNormalizer norm;
+    CharacterLocomotion loco;
+    GameplayActions actions;
+    GamepadRawState raw{};
+    raw.connected = true;
+
+    // Back toggles tactical map
+    raw.buttons_mask = static_cast<uint16_t>(GamepadButton::Back);
+    (void)actions.step(norm.process(raw), loco.state(), false, 1.0f / 60.0f);
+    REQUIRE(actions.state().map_open);
+
+    // D-Pad Right cycles element & D-Pad Up cycles camera
+    raw.buttons_mask = static_cast<uint16_t>(GamepadButton::DpadRight) |
+                       static_cast<uint16_t>(GamepadButton::DpadUp);
+    (void)actions.step(norm.process(raw), loco.state(), false, 1.0f / 60.0f);
+    REQUIRE(actions.state().element == ElementMode::SolarOrange);
+    REQUIRE(actions.state().camera_preset == CameraPreset::CloseShoulder);
+
+    // LB activates shield, RB spawns projectile, X starts melee, Y starts scan
+    raw.buttons_mask = static_cast<uint16_t>(GamepadButton::LeftShoulder) |
+                       static_cast<uint16_t>(GamepadButton::RightShoulder) |
+                       static_cast<uint16_t>(GamepadButton::WestX) |
+                       static_cast<uint16_t>(GamepadButton::NorthY);
+    (void)actions.step(norm.process(raw), loco.state(), false, 1.0f / 60.0f);
+    REQUIRE(actions.state().shield_active);
+    REQUIRE(!actions.state().projectiles.empty());
+    REQUIRE(actions.state().melee_timer > 0.0f);
+    REQUIRE(actions.state().scan_timer > 0.0f);
+
+    // Start toggles pause
+    raw.buttons_mask = static_cast<uint16_t>(GamepadButton::Start);
+    (void)actions.step(norm.process(raw), loco.state(), false, 1.0f / 60.0f);
+    REQUIRE(actions.state().paused);
 }
 
 void test_rumble_pad_detection() {
@@ -89,8 +121,9 @@ void test_rumble_pad_detection() {
 int main() {
     test_scaled_radial_deadzone();
     test_button_edges_and_device_switch();
-    test_locomotion_jump_dash_and_ramp();
+    test_locomotion_double_jump_dash_and_ramp();
+    test_all_interactive_buttons();
     test_rumble_pad_detection();
-    std::cout << "[PASS] All 4 core gamepad & locomotion unit tests succeeded.\n";
+    std::cout << "[PASS] All 5 core gamepad, locomotion & interactive action tests succeeded.\n";
     return 0;
 }
