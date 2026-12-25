@@ -13,17 +13,25 @@ Sandbox modular en **C++20** diseñado por **Brayan Cortés (`bscl`)** para comp
 - **`integrations/unreal_cpp/`**: Puente C++ para **Unreal Engine 5** usando **Enhanced Input** (`UEnhancedInputComponent`, `UInputMappingContext`, `PlayDynamicForceFeedback`).
 - **`CLAUDE.md`**: Guía técnica directa para que **Claude** entienda el hardware local, el mapeo de ejes/botones/vibración y cómo integrar el código en Godot o Unreal sin anti-patrones.
 
-## Controles en el Sandbox 3D
+## Controles completos en el Sandbox 3D
 
-| Control Xbox | Teclado (Fallback) | Acción |
+| Control Xbox | Teclado (Fallback) | Acción interactiva + feedback |
 |---|---|---|
 | Stick Izquierdo | `W A S D` | Mover humanoide (relativo a cámara) |
-| Stick Derecho | Flechas `↑ ↓ ← →` | Orbitar cámara 3ª persona |
-| Botón `A` | `Espacio` | Saltar (con *coyote time* y *jump buffer*) |
-| Botón `B` | `Ctrl` | *Dash* con vibración háptica |
-| `LB` / `L3` / Gatillo `RT` | `Shift` | Correr (*Sprint*) |
-| Botón `Y` | — | Probar motores de vibración |
-| `Start` | — | Reiniciar al punto inicial |
+| Stick Derecho / `R3` | Flechas `↑ ↓ ← →` | Orbitar cámara 3ª persona / `R3` recentra cámara |
+| Botón `A` | `Espacio` | Salto + **Doble Salto** en el aire (con anillo verde 3D) |
+| Botón `B` | `Ctrl` | *Dash* direccional + vibración `DashBurst` |
+| Botón `X` | `E` | **Ataque Melee / Onda de Choque 3D** (giro + anillo que derriba objetivos) |
+| Botón `Y` | `Q` | **Pulso de Escaneo Táctico 3D** (onda expansiva cian + vibración dual) |
+| `LB` (mantener) | `G` | **Escudo de Energía 3D** alrededor del personaje |
+| `RB` | `F` | **Disparo de Proyectil 3D** (derriba los 4 blancos flotantes y suma puntaje) |
+| `LT` (gatillo izq.) | — | **Apuntar (ADS Zoom)** acercando la cámara |
+| `RT` / `L3` | `Shift` | Correr (*Sprint*) |
+| `Back / View` | `M` | **Abrir / Cerrar Mapa Táctico 2D** interactivo en pantalla |
+| `Start / Menu` | `P` | **Pausa** (mantener `0.7s` o pulsar `X` en pausa reinicia al spawn) |
+| Cruceta `◄ ►` | `1` / `2` | Cambiar elemento de energía (**Plasma / Solar / Bio / Void**) |
+| Cruceta `▲` | `C` | Alternar preset de cámara (**Estándar / Cercana / Aérea**) |
+| Cruceta `▼` | `R` | Emote celebratorio + reponer todos los blancos de la arena |
 | — | `Esc` | Cerrar sandbox |
 
 ## Compilar y ejecutar rápido (Windows)

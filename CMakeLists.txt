@@ -8,6 +8,7 @@ set(CMAKE_CXX_EXTENSIONS OFF)
 add_library(aaa_gamepad_core STATIC
     core/gamepad_normalizer.cpp
     core/character_locomotion.cpp
+    core/gameplay_actions.cpp
 )
 target_include_directories(aaa_gamepad_core PUBLIC ${CMAKE_CURRENT_SOURCE_DIR})
 
@@ -30,6 +31,7 @@ if(WIN32)
         sandbox_win32/xinput_backend.cpp
         sandbox_win32/glb_mesh_loader.cpp
         sandbox_win32/sandbox_renderer.cpp
+        sandbox_win32/hud_overlay.cpp
         sandbox_win32/main.cpp
     )
     target_link_libraries(gamepad_3d_sandbox PRIVATE
