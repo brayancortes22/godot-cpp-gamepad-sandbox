@@ -1,0 +1,216 @@
+#ifndef WIN32_LEAN_AND_MEAN
+#define WIN32_LEAN_AND_MEAN
+#endif
+#include <windows.h>
+
+#include <chrono>
+#include <cstdio>
+#include <filesystem>
+#include <iostream>
+#include <string>
+
+#include "core/character_locomotion.hpp"
+#include "core/gamepad_normalizer.hpp"
+#include "glb_mesh_loader.hpp"
+#include "sandbox_renderer.hpp"
+#include "xinput_backend.hpp"
+
+namespace {
+
+bool g_running = true;
+
+LRESULT CALLBACK wnd_proc(HWND hwnd, UINT msg, WPARAM wp, LPARAM lp) {
+    if (msg == WM_CLOSE || msg == WM_DESTROY) {
+        g_running = false;
+        PostQuitMessage(0);
+        return 0;
+    }
+    if (msg == WM_KEYDOWN && wp == VK_ESCAPE) {
+        g_running = false;
+        PostQuitMessage(0);
+        return 0;
+    }
+    return DefWindowProcA(hwnd, msg, wp, lp);
+}
+
+std::string resolve_asset(const std::string& rel_path) {
+    namespace fs = std::filesystem;
+    if (fs::exists(rel_path)) return rel_path;
+    const fs::path parent_candidate = fs::path("..") / rel_path;
+    if (fs::exists(parent_candidate)) return parent_candidate.string();
+    const fs::path grand_candidate = fs::path("..") / ".." / rel_path;
+    if (fs::exists(grand_candidate)) return grand_candidate.string();
+    return rel_path;
+}
+
+const char* anim_state_name(aaa_input::LocomotionAnimState st) {
+    switch (st) {
+        case aaa_input::LocomotionAnimState::Walk: return "WALK";
+        case aaa_input::LocomotionAnimState::Run: return "RUN";
+        case aaa_input::LocomotionAnimState::Jump: return "JUMP";
+        case aaa_input::LocomotionAnimState::Dash: return "DASH";
+        case aaa_input::LocomotionAnimState::Idle:
+        default: return "IDLE";
+    }
+}
+
+void merge_keyboard_fallback(aaa_input::GamepadProcessedState& in, bool& kb_used) {
+    const auto down = [](int vk) { return (GetAsyncKeyState(vk) & 0x8000) != 0; };
+    float mx = 0.0f, my = 0.0f, lx = 0.0f, ly = 0.0f;
+    if (down('A')) mx -= 1.0f;
+    if (down('D')) mx += 1.0f;
+    if (down('W')) my += 1.0f;
+    if (down('S')) my -= 1.0f;
+    if (down(VK_LEFT)) lx -= 0.7f;
+    if (down(VK_RIGHT)) lx += 0.7f;
+    if (down(VK_UP)) ly += 0.6f;
+    if (down(VK_DOWN)) ly -= 0.6f;
+
+    const bool k_jump = down(VK_SPACE);
+    const bool k_sprint = down(VK_SHIFT);
+    const bool k_dash = down(VK_CONTROL);
+    kb_used = (mx != 0.0f || my != 0.0f || lx != 0.0f || ly != 0.0f || k_jump || k_sprint || k_dash);
+    if (!kb_used) return;
+
+    if (in.move_axis.x == 0.0f && in.move_axis.y == 0.0f) {
+        in.move_axis = {mx, my};
+    }
+    if (in.look_axis.x == 0.0f && in.look_axis.y == 0.0f) {
+        in.look_axis = {lx, ly};
+    }
+    if (k_sprint) in.buttons_held |= static_cast<uint16_t>(aaa_input::GamepadButton::LeftShoulder);
+    if (k_jump) in.buttons_just_pressed |= static_cast<uint16_t>(aaa_input::GamepadButton::SouthA);
+    if (k_dash) in.buttons_just_pressed |= static_cast<uint16_t>(aaa_input::GamepadButton::EastB);
+}
+
+}  // namespace
+
+int main(int argc, char** argv) {
+    bool diag_mode = false;
+    bool rumble_test = false;
+    for (int i = 1; i < argc; ++i) {
+        const std::string arg(argv[i]);
+        if (arg == "--diag") diag_mode = true;
+        if (arg == "--rumble-test") rumble_test = true;
+    }
+
+    const std::string humanoid_path = resolve_asset("assets/models/humanoid.glb");
+    const std::string arena_path = resolve_asset("assets/models/test_arena.glb");
+    const auto humanoid_model = aaa_sandbox::load_glb_model(humanoid_path);
+    const auto arena_model = aaa_sandbox::load_glb_model(arena_path);
+
+    aaa_sandbox::XInputBackend xinput;
+    (void)xinput.poll_active();
+
+    if (diag_mode || rumble_test) {
+        std::cout << "XINPUT_DIAG=" << xinput.dump_diagnostics_json() << "\n";
+        std::cout << "GLB_HUMANOID loaded=" << (humanoid_model.loaded ? "true" : "false")
+                  << " prims=" << humanoid_model.primitives.size()
+                  << " verts=" << humanoid_model.total_vertices
+                  << " tris=" << humanoid_model.total_triangles << "\n";
+        std::cout << "GLB_ARENA loaded=" << (arena_model.loaded ? "true" : "false")
+                  << " prims=" << arena_model.primitives.size()
+                  << " verts=" << arena_model.total_vertices
+                  << " tris=" << arena_model.total_triangles << "\n";
+        if (rumble_test) {
+            xinput.trigger_rumble(aaa_input::GamepadNormalizer::preset_to_rumble(aaa_input::RumblePreset::DashBurst));
+            Sleep(180);
+            xinput.stop_all_rumble();
+            std::cout << "RUMBLE_TEST=OK\n";
+        }
+        return (humanoid_model.loaded && arena_model.loaded) ? 0 : 1;
+    }
+
+    const HINSTANCE hinst = GetModuleHandleA(nullptr);
+    WNDCLASSA wc{};
+    wc.style = CS_OWNDC;
+    wc.lpfnWndProc = wnd_proc;
+    wc.hInstance = hinst;
+    wc.hCursor = LoadCursor(nullptr, IDC_ARROW);
+    wc.lpszClassName = "AAAGamepadSandboxWnd";
+    RegisterClassA(&wc);
+
+    HWND hwnd = CreateWindowExA(
+        0, wc.lpszClassName, "AAA C++20 Gamepad 3D Sandbox",
+        WS_OVERLAPPEDWINDOW | WS_VISIBLE,
+        CW_USEDEFAULT, CW_USEDEFAULT, 1280, 720,
+        nullptr, nullptr, hinst, nullptr);
+    HDC hdc = GetDC(hwnd);
+
+    PIXELFORMATDESCRIPTOR pfd{};
+    pfd.nSize = sizeof(pfd);
+    pfd.nVersion = 1;
+    pfd.dwFlags = PFD_DRAW_TO_WINDOW | PFD_SUPPORT_OPENGL | PFD_DOUBLEBUFFER;
+    pfd.iPixelType = PFD_TYPE_RGBA;
+    pfd.cColorBits = 32;
+    pfd.cDepthBits = 24;
+    SetPixelFormat(hdc, ChoosePixelFormat(hdc, &pfd), &pfd);
+    HGLRC hglrc = wglCreateContext(hdc);
+    wglMakeCurrent(hdc, hglrc);
+
+    aaa_sandbox::SandboxRenderer renderer;
+    renderer.init_gl();
+
+    aaa_input::GamepadTuningConfig tuning{};
+    aaa_input::GamepadNormalizer normalizer(tuning);
+    aaa_input::CharacterLocomotion locomotion{};
+
+    auto prev_time = std::chrono::steady_clock::now();
+    float hud_accum = 0.0f;
+
+    while (g_running) {
+        MSG msg{};
+        while (PeekMessageA(&msg, nullptr, 0, 0, PM_REMOVE)) {
+            TranslateMessage(&msg);
+            DispatchMessageA(&msg);
+        }
+
+        const auto now = std::chrono::steady_clock::now();
+        const float dt = std::chrono::duration<float>(now - prev_time).count();
+        prev_time = now;
+
+        const auto raw = xinput.poll_active();
+        bool kb_used = false;
+        auto processed = normalizer.process(raw, false);
+        merge_keyboard_fallback(processed, kb_used);
+        if (kb_used && !raw.connected) {
+            processed.active_mode = aaa_input::InputDeviceMode::KeyboardMouse;
+        }
+
+        const auto step_out = locomotion.step(processed, tuning, dt);
+        if (step_out.requested_rumble != aaa_input::RumblePreset::None && raw.connected) {
+            xinput.trigger_rumble(aaa_input::GamepadNormalizer::preset_to_rumble(step_out.requested_rumble));
+        }
+        xinput.update_rumble(dt);
+
+        RECT rc{};
+        GetClientRect(hwnd, &rc);
+        renderer.render_frame(
+            rc.right - rc.left, rc.bottom - rc.top,
+            arena_model, humanoid_model, locomotion.state(), locomotion.config());
+        SwapBuffers(hdc);
+
+        hud_accum += dt;
+        if (hud_accum >= 0.10f) {
+            hud_accum = 0.0f;
+            const auto& st = locomotion.state();
+            char title[256];
+            std::snprintf(
+                title, sizeof(title),
+                "AAA C++ Gamepad 3D | Slot %u [%s] | %s | L(%.2f,%.2f) R(%.2f,%.2f) | Pos(%.1f,%.1f,%.1f) | A:Jump B:Dash LB/RT:Sprint Y:Rumble Start:Reset",
+                raw.slot_index, raw.connected ? "XBOX OK" : "NO PAD (WASD)",
+                anim_state_name(st.anim_state),
+                processed.move_axis.x, processed.move_axis.y,
+                processed.look_axis.x, processed.look_axis.y,
+                st.position.x, st.position.y, st.position.z);
+            SetWindowTextA(hwnd, title);
+        }
+    }
+
+    xinput.stop_all_rumble();
+    wglMakeCurrent(nullptr, nullptr);
+    wglDeleteContext(hglrc);
+    ReleaseDC(hwnd, hdc);
+    DestroyWindow(hwnd);
+    return 0;
+}

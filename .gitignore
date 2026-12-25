@@ -1,0 +1,13 @@
+build/
+*.exe
+*.obj
+*.o
+*.a
+*.lib
+*.pdb
+*.blend1
+__pycache__/
+.vs/
+.vscode/
+CMakeCache.txt
+CMakeFiles/
