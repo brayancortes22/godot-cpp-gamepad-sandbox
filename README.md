@@ -9,8 +9,9 @@ Sandbox modular en **C++20** diseñado por **Brayan Cortés (`bscl`)** para comp
   - `test_arena.glb`: Mapa de pruebas 40×40m con rampa inclinada, plataforma elevada, 3 bloques de salto, 4 coberturas y pad luminoso de vibración háptica.
 - **`core/`**: Lógica C++20 pura sin dependencias de motor ni SO (deadzone radial escalada, curvas de cámara AAA, cambio automático Teclado ↔ Mando, locomoción 3ª persona con salto + *coyote time* + *jump buffer* + *dash* + colisiones de arena).
 - **`sandbox_win32/`**: Ejecutable nativo de Windows (**C++20 + `xinput1_4` + OpenGL 3D**) que carga los `.glb` de Blender y lee tu mando Xbox físico o virtual en los 4 slots con hot-plug y vibración dual.
+- **`integrations/unreal_plugin/AuroraController/`**: Plugin oficial corregido y ampliado (**v1.1.0**, drop-in para `TuProyecto/Plugins/AuroraController` en **Unreal Engine 5.0–5.5**) con todos los botones, eventos Blueprint/C++, detección automática **Teclado ↔ Mando / Celular XInput** y vibración dinámica (`PlayDynamicForceFeedback`).
 - **`integrations/godot_cpp/`**: Puente C++ (`godot-cpp`) conectado a `godot::Input` (SDL3) + `CharacterBody3D`.
-- **`integrations/unreal_cpp/`**: Puente C++ para **Unreal Engine 5** usando **Enhanced Input** (`UEnhancedInputComponent`, `UInputMappingContext`, `PlayDynamicForceFeedback`).
+- **`integrations/unreal_cpp/`**: Referencia ligera de `ACharacter` con **Enhanced Input**.
 - **`CLAUDE.md`**: Guía técnica directa para que **Claude** entienda el hardware local, el mapeo de ejes/botones/vibración y cómo integrar el código en Godot o Unreal sin anti-patrones.
 
 ## Controles completos en el Sandbox 3D

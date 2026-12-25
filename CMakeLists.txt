@@ -26,6 +26,13 @@ if(NOT MSVC)
 endif()
 add_test(NAME GamepadCoreUnitTests COMMAND test_gamepad_core)
 
+add_executable(test_aurora_plugin_math tests/test_aurora_plugin_math.cpp)
+target_include_directories(test_aurora_plugin_math PRIVATE ${CMAKE_CURRENT_SOURCE_DIR})
+if(NOT MSVC)
+    target_compile_options(test_aurora_plugin_math PRIVATE -Wall -Wextra -Wpedantic)
+endif()
+add_test(NAME AuroraPluginMathTests COMMAND test_aurora_plugin_math)
+
 if(WIN32)
     add_executable(gamepad_3d_sandbox
         sandbox_win32/xinput_backend.cpp
