@@ -37,6 +37,7 @@ struct CharacterState {
     float camera_yaw_rad = 0.0f;
     float camera_pitch_rad = 0.34f;
     bool grounded = true;
+    uint8_t air_jumps_remaining = 1;
     float coyote_timer = 0.0f;
     float jump_buffer_timer = 0.0f;
     float dash_timer = 0.0f;
@@ -63,6 +64,7 @@ public:
         float dt_sec) noexcept;
 
     void reset_to_spawn() noexcept;
+    void recenter_camera() noexcept;
     [[nodiscard]] const CharacterState& state() const noexcept { return state_; }
     [[nodiscard]] const LocomotionConfig& config() const noexcept { return config_; }
 
