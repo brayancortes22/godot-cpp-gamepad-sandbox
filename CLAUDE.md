@@ -8,13 +8,14 @@
 ## 1. Repository Architecture (Engine-Agnostic Core + Adapters)
 
 ```
-core/                         # Pure C++20 math, deadzones, curves, locomotion, rumble presets (ZERO OS/engine deps)
-sandbox_win32/                # Playable Windows C++20 + xinput1_4 + OpenGL 3D app loading Blender .glb models
-assets/blender/               # Blender 5.2 headless generator + editable humanoid_and_arena.blend
-assets/models/                # glTF 2.0 exports: humanoid.glb (13 bones, Idle/Walk/Run/Jump) & test_arena.glb
-integrations/godot_cpp/       # Godot 4 / Aurora Engine C++ GDExtension bridge (godot::Input / SDL3)
-integrations/unreal_cpp/      # Unreal Engine 5 C++ Enhanced Input adapter (UEnhancedInputComponent)
-tests/                        # Standalone C++20 unit tests (CTest)
+core/                                   # Pure C++20 math, deadzones, curves, locomotion, rumble presets (ZERO OS/engine deps)
+sandbox_win32/                          # Playable Windows C++20 + xinput1_4 + OpenGL 3D app loading Blender .glb models
+assets/blender/                         # Blender 5.2 headless generator + editable humanoid_and_arena.blend
+assets/models/                          # glTF 2.0 exports: humanoid.glb (13 bones, Idle/Walk/Run/Jump) & test_arena.glb
+integrations/unreal_plugin/AuroraController/  # Drop-in UE5 .uplugin (v1.1.0, UE 5.0-5.5, Enhanced Input + KBM/Phone auto-switch)
+integrations/unreal_cpp/                # Reference ACharacter Enhanced Input example
+integrations/godot_cpp/                 # Godot 4 / Aurora Engine C++ GDExtension bridge (godot::Input / SDL3)
+tests/                                  # Standalone C++20 unit tests (core + AuroraController UE5 stick math)
 ```
 
 **Golden Rule for Claude:**
